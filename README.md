@@ -65,7 +65,7 @@ Create an account at `/signup`, choose **Organiser**, then open `/organizer`. Su
 
 ### Admin
 
-1. Set `ADMIN_EMAIL=thejeswini20@gmail.com` in the server environment and create that account if it does not exist. On database initialization, this account is promoted and any other admin roles are demoted.
+1. Set `ADMIN_EMAIL=thejeswinis20@gmail.com` in the server environment and create that account if it does not exist. On database initialization, this account is promoted and any other admin roles are demoted.
 2. Sign in at `/admin/login`; successful administrator authentication opens `/admin/dashboard`. The admin user-management API only permits granting admin role to the configured email.
 3. Review pending organiser submissions and explicitly classify their pricing. To mark admission verified free, provide official evidence. Paid or unverified listings are never labelled free.
 4. Manage workshops at `/admin/dashboard`, users and categories at `/admin/users` and `/admin/categories`, and source setup and sync status at `/admin/sources`. `/admin` redirects to the dashboard.
