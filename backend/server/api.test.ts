@@ -17,6 +17,14 @@ test('HTTP registration, cookie session, role guard, logout, and event discovery
   const healthBody=await health.json() as {mongodb?:{status?:string}}
   if (healthBody.mongodb?.status!=='connected') {t.skip('MongoDB is not connected to the running API');return}
 
+  const root=await fetch(`${apiBase}/`)
+  assert.equal(root.status,200)
+  assert.deepEqual(await root.json(),{
+    service:'onlineworkshop.in API',
+    status:'running',
+    health:'/api/health',
+  })
+
   const frontendOrigin=new URL(process.env.CLIENT_URL||process.env.FRONTEND_URL||'http://localhost:5173').origin
   const corsPreflight=await fetch(`${apiBase}/api/auth/login`,{
     method:'OPTIONS',

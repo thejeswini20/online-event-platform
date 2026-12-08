@@ -50,6 +50,10 @@ app.use((req,res,next)=>{
 app.use(express.json({limit:'1mb'}))
 app.use('/api/',rateLimit({windowMs:60_000,limit:100,standardHeaders:'draft-7'}))
 
+app.get('/',(_req,res)=>{
+  res.json({service:'onlineworkshop.in API',status:'running',health:'/api/health'})
+})
+
 const jwtSecret=process.env.JWT_SECRET ?? (process.env.NODE_ENV==='production' ? '' : 'development-only-change-this-secret')
 if (!jwtSecret) throw new Error('JWT_SECRET is required in production')
 if (process.env.NODE_ENV==='production' && jwtSecret.length<32) throw new Error('JWT_SECRET must be at least 32 characters in production')
