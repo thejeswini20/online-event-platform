@@ -57,7 +57,7 @@ app.get('/',(_req,res)=>{
 const jwtSecret=process.env.JWT_SECRET ?? (process.env.NODE_ENV==='production' ? '' : 'development-only-change-this-secret')
 if (!jwtSecret) throw new Error('JWT_SECRET is required in production')
 if (process.env.NODE_ENV==='production' && jwtSecret.length<32) throw new Error('JWT_SECRET must be at least 32 characters in production')
-const primaryAdminEmail=(process.env.ADMIN_EMAIL||'thejeswinis20@gmail.com').trim().toLowerCase()
+const primaryAdminEmail=(process.env.ADMIN_EMAIL||'thejeswini20@gmail.com').trim().toLowerCase()
 
 type AuthenticatedRequest=express.Request & {userId:string;role:string}
 const sessionCookie='eventsphere_session'
