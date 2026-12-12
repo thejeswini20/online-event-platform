@@ -76,6 +76,13 @@ test('HTTP registration, cookie session, role guard, logout, and event discovery
     cookie=setCookie!.split(';')[0]
     learnerCookie=cookie
 
+    const caseInsensitiveLogin=await fetch(`${apiBase}/api/auth/login`,{
+      method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({email:email.toUpperCase(),password:'integration-test-password'}),
+    })
+    assert.equal(caseInsensitiveLogin.status,200)
+    assert.equal(((await caseInsensitiveLogin.json()) as {user:{email:string}}).user.email,email)
+
     const session=await fetch(`${apiBase}/api/auth/me`,{headers:{cookie}})
     assert.equal(session.status,200)
     const sessionBody=await session.json() as {user:{email:string}}

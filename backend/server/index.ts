@@ -58,6 +58,14 @@ const jwtSecret=process.env.JWT_SECRET ?? (process.env.NODE_ENV==='production' ?
 if (!jwtSecret) throw new Error('JWT_SECRET is required in production')
 if (process.env.NODE_ENV==='production' && jwtSecret.length<32) throw new Error('JWT_SECRET must be at least 32 characters in production')
 const primaryAdminEmail=(process.env.ADMIN_EMAIL||'thejeswinis20@gmail.com').trim().toLowerCase()
+const adminBootstrapPassword=process.env.ADMIN_BOOTSTRAP_PASSWORD||undefined
+const resetAdminPasswordOnStart=process.env.ADMIN_RESET_PASSWORD_ON_START==='true'
+if (adminBootstrapPassword&&(adminBootstrapPassword.length<12||Buffer.byteLength(adminBootstrapPassword,'utf8')>72)) {
+  throw new Error('ADMIN_BOOTSTRAP_PASSWORD must be at least 12 characters and no more than 72 UTF-8 bytes')
+}
+if (resetAdminPasswordOnStart&&!adminBootstrapPassword) {
+  throw new Error('ADMIN_BOOTSTRAP_PASSWORD is required when ADMIN_RESET_PASSWORD_ON_START is true')
+}
 
 type AuthenticatedRequest=express.Request & {userId:string;role:string}
 const sessionCookie='eventsphere_session'
@@ -529,7 +537,7 @@ app.get('/api/events/:id',databaseRequired,async(req,res,next)=>{
 app.post('/api/auth/register',databaseRequired,async (req,res,next)=>{
   try {
     const body=z.object({
-      name:z.string().min(2).max(80),email:z.string().email().max(254),password:z.string().min(8).max(72),
+      name:z.string().min(2).max(80),email:z.string().trim().toLowerCase().email().max(254),password:z.string().min(8).max(72),
       role:z.enum(['learner','organizer']).default('learner'),
     }).strict().parse(req.body)
     if (await User.exists({email:body.email})) return res.status(409).json({error:'Email already registered'})
@@ -543,7 +551,7 @@ app.post('/api/auth/register',databaseRequired,async (req,res,next)=>{
 
 app.post('/api/auth/login',databaseRequired,async (req,res,next)=>{
   try {
-    const body=z.object({email:z.string().email(),password:z.string().min(1)}).parse(req.body)
+    const body=z.object({email:z.string().trim().toLowerCase().email(),password:z.string().min(1)}).parse(req.body)
     const user=await User.findOne({email:body.email})
     if (!user || user.isActive===false || !(await bcrypt.compare(body.password,user.passwordHash))) return res.status(401).json({error:'Invalid email or password'})
     const token=jwt.sign({sub:user.id,role:user.role},jwtSecret,{expiresIn:'7d'})
@@ -1410,7 +1418,27 @@ async function initializeModels() {
       EventSource.init(),Notification.init(),UserPreference.init(),Category.init(),NewsletterSubscriber.init(),
     ])
     await User.updateMany({role:'admin',email:{$ne:primaryAdminEmail}},{$set:{role:'learner'}})
-    await User.updateOne({email:primaryAdminEmail},{$set:{role:'admin'}})
+    let primaryAdmin=await User.findOne({email:primaryAdminEmail})
+    if (!primaryAdmin&&adminBootstrapPassword) {
+      primaryAdmin=await User.create({
+        name:process.env.ADMIN_NAME?.trim()||'Online Workshop Admin',
+        email:primaryAdminEmail,
+        role:'admin',
+        passwordHash:await bcrypt.hash(adminBootstrapPassword,12),
+      })
+      console.info('Created the configured admin account from ADMIN_BOOTSTRAP_PASSWORD')
+    } else if (!primaryAdmin) {
+      console.error('Configured admin account does not exist; set ADMIN_BOOTSTRAP_PASSWORD for one-time creation')
+    }
+    if (primaryAdmin) {
+      const adminUpdate:Record<string,unknown>={role:'admin'}
+      if (resetAdminPasswordOnStart&&adminBootstrapPassword) {
+        adminUpdate.passwordHash=await bcrypt.hash(adminBootstrapPassword,12)
+      }
+      await User.updateOne({_id:primaryAdmin._id},{$set:adminUpdate})
+      if (resetAdminPasswordOnStart) console.info('Reset the configured admin password from ADMIN_BOOTSTRAP_PASSWORD')
+      await UserPreference.updateOne({user:primaryAdmin._id},{$setOnInsert:{user:primaryAdmin._id}},{upsert:true})
+    }
     const launchCategories=[
       {name:'Artificial Intelligence',description:'AI, machine learning, and applied intelligent systems.',icon:'brain',sortOrder:1},
       {name:'Digital Marketing',description:'Content, growth, analytics, and modern marketing skills.',icon:'megaphone',sortOrder:2},
